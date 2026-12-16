@@ -13,6 +13,8 @@ A small, self-contained software KVM for **Windows → Linux** over your local n
 
 > **Status:** this project is provided as-is and is **not actively maintained**. It was built to be "finished": it uses only long-standing OS interfaces (Win32, Linux uinput, TLS) and has no runtime dependencies. Issues may go unanswered. You are welcome to fork it.
 
+⭐ **If DeskBridge saves you time, a star on GitHub helps other people find it.**
+
 ## How it works
 
 ```
@@ -152,6 +154,10 @@ The wire protocol is documented at the top of [`protocol.go`](protocol.go). Its 
 **Can I copy a screenshot on Windows and paste it on Linux?** Yes. Images and text are shared both ways on desktops that allow clipboard access (see Compatibility).
 
 **Is there a version for macOS, or Linux → Windows?** No. This project covers Windows → Linux only.
+
+---
+
+Found it useful? [Give it a star ⭐](https://github.com/RustyyES/deskbridge) so the next person searching for this finds it too.
 
 ## License and disclaimer
 
