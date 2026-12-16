@@ -11,7 +11,7 @@ A small, self-contained software KVM for **Windows → Linux** over your local n
 - **Encrypted and LAN-only.** It uses TLS 1.3 with a pinned certificate plus a 256-bit shared secret. There is no cloud, no account and no telemetry.
 - **Recovers by itself.** It reconnects automatically, keeps working when the PC's IP changes, releases stuck keys when the Wi-Fi drops, and comes back after sleep, lock and reboot.
 
-> **Status:** this project is provided as-is and is **not actively maintained**. It was built to be "finished": it uses only long-standing OS interfaces (Win32, Linux uinput, TLS) and has no runtime dependencies. Issues may go unanswered. You are welcome to fork it.
+> **Status:** actively maintained. Found a bug, or does it not work on your distro or desktop? **[Open an issue](https://github.com/RustyyES/deskbridge/issues/new/choose)**. Reports, questions and pull requests are all welcome. DeskBridge uses only long-standing OS interfaces (Win32, Linux uinput, TLS) and has no runtime dependencies, so it should keep working for a long time.
 
 ⭐ **If DeskBridge saves you time, a star on GitHub helps other people find it.**
 
@@ -124,6 +124,8 @@ On the laptop, use tray icon → *Open log*. The laptop's log lines also appear 
 | Clipboard doesn't sync | Run `deskbridge status`; the log says why. Usually `wl-clipboard` is missing, or the desktop is GNOME or X11. |
 | A key seems stuck on the PC | Press Ctrl + Alt + Win, or just move back to the laptop. Leaving releases every key. |
 | Moved the PC to another network | Nothing to do. If the PC was reinstalled, run `deskbridge setup` and the new `DeskBridge-Setup.exe` on the laptop. |
+
+Still stuck? [Open an issue](https://github.com/RustyyES/deskbridge/issues/new/choose) with the output of `deskbridge status` and the laptop log (tray icon → *Open log*).
 
 ## Uninstall
 

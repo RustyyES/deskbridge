@@ -1,6 +1,6 @@
 # DeskBridge
 
-> Share a Windows laptop's keyboard, touchpad and clipboard (text and images) with a Linux PC over the local network. A software KVM for Windows -> Linux that works on Wayland (Hyprland, KDE Plasma, Sway, niri, GNOME) and X11, on any Linux distribution. MIT licensed; provided as-is, not actively maintained.
+> Share a Windows laptop's keyboard, touchpad and clipboard (text and images) with a Linux PC over the local network. A software KVM for Windows -> Linux that works on Wayland (Hyprland, KDE Plasma, Sway, niri, GNOME) and X11, on any Linux distribution. MIT licensed; maintained, bug reports welcome at https://github.com/RustyyES/deskbridge/issues.
 
 - Repository: https://github.com/RustyyES/deskbridge
 - Releases: https://github.com/RustyyES/deskbridge/releases/latest
