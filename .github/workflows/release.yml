@@ -1,0 +1,26 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: VERSION=${GITHUB_REF_NAME} ./scripts/build.sh
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/deskbridge-linux-amd64 dist/deskbridge-linux-arm64 dist/SHA256SUMS \
+            --title "DeskBridge $GITHUB_REF_NAME" \
+            --notes "Download the Linux file for your PC (amd64 = normal PCs, arm64 = ARM boards), then run: chmod +x deskbridge-linux-amd64 && ./deskbridge-linux-amd64 setup. It creates the Windows installer for your laptop, already paired with your PC. See the README for details."

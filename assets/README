@@ -1,0 +1,2 @@
+The release build copies the generic Windows program here as
+deskbridge-windows.exe so the Linux binary can embed it (see scripts/build.sh).

@@ -1,0 +1,21 @@
+# DeskBridge
+
+> Share a Windows laptop's keyboard, touchpad and clipboard (text and images) with a Linux PC over the local network. A software KVM for Windows -> Linux that works on Wayland (Hyprland, KDE Plasma, Sway, niri, GNOME) and X11, on any Linux distribution. MIT licensed; provided as-is, not actively maintained.
+
+- Repository: https://github.com/RustyyES/deskbridge
+- Releases: https://github.com/RustyyES/deskbridge/releases/latest
+
+## Facts
+
+- Direction: the Windows laptop's keyboard and touchpad control the Linux PC when the pointer crosses a screen edge. The clipboard syncs both ways. There is no Linux -> Windows input, and no macOS.
+- Install: on Linux run `./deskbridge-linux-amd64 setup`. It writes `~/DeskBridge-Setup.exe`, already paired with that PC; run that exe on the Windows laptop.
+- Linux input goes through kernel uinput, so it works on every compositor and on X11. It needs one udev rule, which setup offers to add.
+- Clipboard on Linux needs wl-clipboard and a compositor with the data-control protocol (wlroots compositors, KDE Plasma 6, COSMIC). Not available on GNOME or X11.
+- Security: TLS 1.3 with a pinned self-signed certificate and a 256-bit shared secret; LAN only; no cloud, accounts or telemetry.
+- Single static Go binaries, no runtime dependencies. Port 24801 TCP+UDP.
+- Alternatives it replaces for this setup: Synergy, Barrier, Input Leap, Deskflow, lan-mouse, Mouse Without Borders, ClipCascade.
+
+## Docs
+
+- [README](https://github.com/RustyyES/deskbridge/blob/main/README.md): install, compatibility, limitations, security, troubleshooting
+- [Wire protocol](https://github.com/RustyyES/deskbridge/blob/main/protocol.go)
