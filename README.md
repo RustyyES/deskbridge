@@ -71,6 +71,8 @@ Windows SmartScreen may warn about an unrecognised app, because the program is n
 | Pause sharing | Tray icon → *Pause* |
 | Emergency release | **Ctrl + Alt + Win** gives control back to the laptop immediately |
 
+When you go back to the laptop, the PC's pointer is tucked into the bottom-right corner of the screen so it is out of sight. Moving the PC's own mouse brings it back. To turn this off, create an empty file `~/.config/deskbridge/keep-cursor`.
+
 The PC's own mouse and keyboard always keep working. The corners of the edge are excluded, so the close button of a maximized window stays easy to hit.
 
 ## Compatibility

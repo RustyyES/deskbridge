@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -153,6 +154,11 @@ func (s *server) handle(c net.Conn) {
 			}
 		case mLeave:
 			s.inj.releaseAll()
+			if !exists(filepath.Join(configDir(), "keep-cursor")) {
+				// Tuck the pointer into the bottom-right corner pixel so it is out of
+				// sight while the laptop is in use; the PC's own mouse brings it back.
+				s.inj.move(65535, 65535)
+			}
 		case mLog:
 			log.Printf("laptop: %s", p)
 		case mClipText, mClipPNG:
