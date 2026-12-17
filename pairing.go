@@ -29,11 +29,11 @@ func pairingMarker() []byte {
 }
 
 type pairing struct {
-	Fingerprint string `json:"fp"`              // hex SHA-256 of the PC's certificate
-	Token       string `json:"token"`           // hex shared secret
-	Host        string `json:"host,omitempty"`  // e.g. mypc.local
-	IP          string `json:"ip,omitempty"`    // first guess; discovery finds the PC anyway
-	Port        int    `json:"port,omitempty"`  // defaultPort when 0
+	Fingerprint string `json:"fp"`             // hex SHA-256 of the PC's certificate
+	Token       string `json:"token"`          // hex shared secret
+	Host        string `json:"host,omitempty"` // e.g. mypc.local
+	IP          string `json:"ip,omitempty"`   // first guess; discovery finds the PC anyway
+	Port        int    `json:"port,omitempty"` // defaultPort when 0
 }
 
 func (p pairing) keys() (fp [32]byte, token []byte, err error) {

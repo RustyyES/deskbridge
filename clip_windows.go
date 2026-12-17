@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -18,14 +19,17 @@ type clipItem struct {
 }
 
 type pendingClip struct {
-	kind byte
-	text []uint16
-	dib  []byte
-	png  []byte
+	kind  byte
+	text  []uint16
+	dib   []byte
+	png   []byte
+	files []string
 }
 
 var (
 	pngFormat, excludeFormat uintptr
+	dropEffectFormat         uintptr
+	localClipGen             atomic.Uint64 // clipboard changes made on this laptop
 	clipMu                   sync.Mutex
 	fromPeerHash             [32]byte
 	lastSentHash             [32]byte
@@ -95,12 +99,28 @@ func onClipboardUpdate(hwnd uintptr) {
 	if owner, _, _ := procGetClipboardOwner.Call(); owner == hwnd {
 		return // we just set it from the PC
 	}
+	localClipGen.Add(1)
 	if cfg.Load().Paused || !connected.Load() {
+		fileOut.cancel()
 		return
 	}
 	if excludeFormat != 0 && avail(excludeFormat) {
+		fileOut.cancel()
 		return // password managers mark secrets this way
 	}
+	if avail(cfHDROP) { // files copied in Explorer
+		if !openClipboard(hwnd) {
+			logf("clipboard busy, copied files not sent")
+			return
+		}
+		raw := getGlobal(cfHDROP)
+		procCloseClipboard.Call()
+		if paths := parseDropFiles(raw); len(paths) > 0 {
+			fileOut.send(curFilePeer.Load(), paths, notifyFiles)
+		}
+		return
+	}
+	fileOut.cancel()
 	var kind byte
 	var raw []byte
 	isDIB := false
@@ -198,6 +218,15 @@ func deliverClip(kind byte, p []byte) {
 	procPostMessageW.Call(captureHwnd.Load(), wmAppSetClip, 0, 0)
 }
 
+// deliverFiles asks the UI thread to put received files on the clipboard, so
+// Paste in Explorer copies them.
+func deliverFiles(paths []string) {
+	clipMu.Lock()
+	pending = &pendingClip{kind: mClipFiles, files: paths}
+	clipMu.Unlock()
+	procPostMessageW.Call(captureHwnd.Load(), wmAppSetClip, 0, 0)
+}
+
 func applyPendingClip(hwnd uintptr) {
 	clipMu.Lock()
 	pc := pending
@@ -212,6 +241,13 @@ func applyPendingClip(hwnd uintptr) {
 	}
 	defer procCloseClipboard.Call()
 	procEmptyClipboard.Call()
+	if pc.kind == mClipFiles {
+		setGlobal(cfHDROP, makeDropFiles(pc.files))
+		if dropEffectFormat != 0 {
+			setGlobal(dropEffectFormat, []byte{1, 0, 0, 0}) // DROPEFFECT_COPY: paste copies, never moves
+		}
+		return
+	}
 	if pc.kind == mClipText {
 		b := make([]byte, len(pc.text)*2)
 		for i, v := range pc.text {

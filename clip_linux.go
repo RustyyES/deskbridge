@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,10 +23,13 @@ import (
 // Without them, keyboard and pointer sharing keep working; only the
 // clipboard is off, and the log says why.
 type linuxClip struct {
-	mu       sync.Mutex
-	fromPeer [32]byte // last item set from the laptop: never echo it back
-	lastSent [32]byte
-	send     func(kind byte, data []byte)
+	mu        sync.Mutex
+	fromPeer  [32]byte // last item set from the laptop: never echo it back
+	lastSent  [32]byte
+	send      func(kind byte, data []byte)
+	sendFiles func(paths []string) // copied files go over the file channel
+	stopFiles func()               // any newer clipboard change cancels a file send
+	localGen  atomic.Uint64        // counts clipboard changes made on this PC
 }
 
 func (c *linuxClip) watchLoop() {
@@ -99,6 +104,8 @@ func firstLine(s string, err error) string {
 func (c *linuxClip) changed() {
 	kind, data, ok := readClipboard()
 	if !ok {
+		c.localGen.Add(1)
+		c.stopFiles()
 		return
 	}
 	h := clipHash(kind, data)
@@ -109,7 +116,62 @@ func (c *linuxClip) changed() {
 	}
 	c.lastSent = h
 	c.mu.Unlock()
+	c.localGen.Add(1)
+	if kind == mClipFiles {
+		c.sendFiles(fileListPaths(data))
+		return
+	}
+	c.stopFiles()
 	c.send(kind, data)
+}
+
+// setFiles puts received files on the clipboard in both formats file
+// managers paste from: GNOME-family (Nautilus, Nemo, Thunar, Caja) and
+// text/uri-list (KDE Dolphin and most other apps).
+func (c *linuxClip) setFiles(roots []string) {
+	uris := make([]string, len(roots))
+	for i, r := range roots {
+		uris[i] = (&url.URL{Scheme: "file", Path: r}).String()
+	}
+	uriList := []byte(strings.Join(uris, "\r\n") + "\r\n")
+	h := clipHash(mClipFiles, uriList)
+	c.mu.Lock()
+	c.fromPeer, c.lastSent = h, h
+	c.mu.Unlock()
+	ensureSessionEnv()
+	err := wlSetSelection(map[string][]byte{
+		"x-special/gnome-copied-files": []byte("copy\n" + strings.Join(uris, "\n")),
+		"text/uri-list":                uriList,
+	})
+	if err == nil {
+		return
+	}
+	log.Printf("could not offer the files on the clipboard (%v); trying wl-copy", err)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "wl-copy", "--type", "text/uri-list")
+	cmd.Stdin = bytes.NewReader(uriList)
+	if err := cmd.Run(); err != nil {
+		log.Printf("could not set the clipboard: %v", err)
+	}
+}
+
+// fileListPaths returns the local paths in a text/uri-list or
+// x-special/gnome-copied-files item.
+func fileListPaths(data []byte) []string {
+	var out []string
+	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || line[0] == '#' || line == "copy" || line == "cut" {
+			continue
+		}
+		u, err := url.Parse(line)
+		if err != nil || u.Scheme != "file" || (u.Host != "" && u.Host != "localhost") || u.Path == "" {
+			continue
+		}
+		out = append(out, u.Path)
+	}
+	return out
 }
 
 // set puts an item from the laptop on the PC clipboard.
@@ -150,6 +212,14 @@ func readClipboard() (byte, []byte, bool) {
 	}
 	if types["x-kde-passwordManagerHint"] {
 		return 0, nil, false
+	}
+	// Files first: file managers also offer the paths as plain text.
+	for _, t := range []string{"text/uri-list", "x-special/gnome-copied-files"} {
+		if types[t] {
+			if data, err := wlPaste("--no-newline", "--type", t); err == nil && len(fileListPaths(data)) > 0 {
+				return mClipFiles, data, true
+			}
+		}
 	}
 	for _, t := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain"} {
 		if types[t] {

@@ -9,7 +9,10 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net"
+	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -111,7 +114,83 @@ func runSelftest() error {
 		return fmt.Errorf("laptop->PC image: got %d bytes", len(got))
 	}
 	fmt.Println("ok   laptop -> PC image")
+
+	fl, err := dial(chFile)
+	if err != nil {
+		return err
+	}
+	defer fl.c.Close()
+	if err := selftestFiles(fl); err != nil {
+		return err
+	}
 	fmt.Println("all checks passed")
+	return nil
+}
+
+// selftestFiles copies a folder and a file "from the laptop", checks they can
+// be pasted on the PC, then copies a file on the PC and checks it arrives.
+func selftestFiles(fl *peer) error {
+	src := filepath.Join(home(), ".cache", "deskbridge", "selftest")
+	os.RemoveAll(src)
+	defer os.RemoveAll(src)
+	stamp := fmt.Sprint(time.Now().UnixNano())
+	os.MkdirAll(filepath.Join(src, "folder"), 0o755)
+	os.WriteFile(filepath.Join(src, "folder", "inner.txt"), []byte("inner "+stamp), 0o644)
+	os.WriteFile(filepath.Join(src, "top file.txt"), []byte("top "+stamp), 0o644)
+	job, err := collectFiles([]string{filepath.Join(src, "folder"), filepath.Join(src, "top file.txt")})
+	if err != nil {
+		return err
+	}
+	job.hdr.ID = uint64(time.Now().UnixNano())
+	if err := streamFiles(fl, job, func() bool { return false }); err != nil {
+		return err
+	}
+	time.Sleep(time.Second)
+	types, _ := wlPaste("--list-types")
+	if !strings.Contains(string(types), "x-special/gnome-copied-files") || !strings.Contains(string(types), "text/uri-list") {
+		return fmt.Errorf("laptop->PC files: clipboard offers %q", types)
+	}
+	list, _ := wlPaste("--type", "text/uri-list")
+	paths := fileListPaths(list)
+	if len(paths) != 2 {
+		return fmt.Errorf("laptop->PC files: clipboard lists %q", list)
+	}
+	if b, _ := os.ReadFile(filepath.Join(paths[0], "inner.txt")); string(b) != "inner "+stamp {
+		return fmt.Errorf("laptop->PC files: folder content wrong")
+	}
+	if b, _ := os.ReadFile(paths[1]); string(b) != "top "+stamp {
+		return fmt.Errorf("laptop->PC files: file content wrong")
+	}
+	fmt.Println("ok   laptop -> PC files (folder + file, pastable in Nautilus and Dolphin)")
+
+	back := filepath.Join(src, "from pc.txt")
+	os.WriteFile(back, []byte("back "+stamp), 0o644)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "wl-copy", "--type", "text/uri-list")
+	cmd.Stdin = strings.NewReader((&url.URL{Scheme: "file", Path: back}).String() + "\r\n")
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+	recvDir := filepath.Join(src, "recv")
+	r := &fileReceiver{base: recvDir, free: freeSpace}
+	for {
+		t, p, err := readFrame(fl.c, 5*time.Second, maxFrame)
+		if err != nil {
+			return fmt.Errorf("PC->laptop files: %v", err)
+		}
+		roots, err := r.handle(t, p)
+		if err != nil {
+			return fmt.Errorf("PC->laptop files: %v", err)
+		}
+		if roots != nil {
+			if b, _ := os.ReadFile(roots[0]); len(roots) != 1 || string(b) != "back "+stamp {
+				return fmt.Errorf("PC->laptop files: wrong content")
+			}
+			break
+		}
+	}
+	fmt.Println("ok   PC -> laptop files")
 	return nil
 }
 

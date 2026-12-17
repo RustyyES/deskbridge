@@ -60,7 +60,7 @@ func hasFlag(args []string, names ...string) bool {
 	return false
 }
 
-func step(n int, title string) { fmt.Printf("\n[%d/6] %s\n", n, title) }
+func step(n int, title string)     { fmt.Printf("\n[%d/6] %s\n", n, title) }
 func note(format string, a ...any) { fmt.Printf("    "+format+"\n", a...) }
 
 func runSetup(args []string) error {

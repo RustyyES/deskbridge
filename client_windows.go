@@ -22,7 +22,7 @@ import (
 var (
 	connected   atomic.Bool
 	remoteMode  atomic.Bool
-	connectedTo atomic.Value // string
+	connectedTo atomic.Value              // string
 	events      = make(chan []byte, 8192) // encoded frames for the input channel
 	hookTID     atomic.Uint32
 	layoutW     atomic.Int32
@@ -344,7 +344,7 @@ func nearCorner(y int32) bool {
 }
 
 func keyPayload(code uint16, down bool) []byte { return append(put16(code), byte(b2u(down))) }
-func wheelPayload(v, h int16) []byte          { return append(put16(uint16(v)), put16(uint16(h))...) }
+func wheelPayload(v, h int16) []byte           { return append(put16(uint16(v)), put16(uint16(h))...) }
 
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
 
@@ -367,7 +367,7 @@ func b2u(b bool) uint32 {
 func netLoop() {
 	quiet := false
 	for {
-		in, cl, addr, w, h, err := connectAny()
+		in, cl, fl, addr, w, h, err := connectAny()
 		if err != nil {
 			if !quiet {
 				logf("PC not reachable yet (%v); retrying quietly", err)
@@ -379,7 +379,7 @@ func netLoop() {
 		quiet = false
 		os.WriteFile(filepath.Join(appDir, "last_server"), []byte(addr), 0o644)
 		connectedTo.Store(addr)
-		err = session(in, cl, w, h)
+		err = session(in, cl, fl, w, h)
 		connectedTo.Store("")
 		refreshTray()
 		postHook(wmAppLeave)
@@ -390,7 +390,7 @@ func netLoop() {
 
 // connectAny tries the last good address, the address saved at pairing, a
 // LAN broadcast, then the PC's .local name, and opens both channels.
-func connectAny() (in, cl *peer, addr string, w, h int, err error) {
+func connectAny() (in, cl, fl *peer, addr string, w, h int, err error) {
 	tried := map[string]bool{}
 	try := func(ip string) bool {
 		if ip == "" || tried[ip] {
@@ -405,6 +405,11 @@ func connectAny() (in, cl *peer, addr string, w, h int, err error) {
 		if err != nil {
 			in.c.Close()
 			return false
+		}
+		var ferr error
+		if fl, _, _, ferr = dial(ip, chFile); ferr != nil {
+			fl = nil // an older PC version: everything but file copying works
+			logf("the PC's DeskBridge is too old for copying files; update it to enable that")
 		}
 		addr = ip
 		return true
@@ -428,7 +433,7 @@ func connectAny() (in, cl *peer, addr string, w, h int, err error) {
 	if err == nil {
 		err = fmt.Errorf("no answer on the local network")
 	}
-	return nil, nil, "", 0, 0, err
+	return nil, nil, nil, "", 0, 0, err
 }
 
 func port() int {
@@ -506,7 +511,7 @@ func broadcastDiscover() string {
 	}
 }
 
-func session(in, cl *peer, w, h int) error {
+func session(in, cl, fl *peer, w, h int) error {
 	layoutW.Store(int32(w))
 	layoutH.Store(int32(h))
 	for len(events) > 0 { // drop anything queued while offline
@@ -517,7 +522,11 @@ func session(in, cl *peer, w, h int) error {
 	logf("connected to %s (PC screen area %dx%d)", in.c.RemoteAddr(), w, h)
 
 	done := make(chan struct{})
-	errc := make(chan error, 4)
+	errc := make(chan error, 6)
+	if fl != nil {
+		curFilePeer.Store(fl)
+		go fileLink(fl, done, errc)
+	}
 	go func() { // input writer: batches whatever is queued into one write
 		t := time.NewTicker(pingEvery)
 		defer t.Stop()
@@ -590,6 +599,11 @@ func session(in, cl *peer, w, h int) error {
 	}()
 	err := <-errc
 	connected.Store(false)
+	curFilePeer.Store(nil)
+	fileOut.cancel()
+	if fl != nil {
+		fl.c.Close()
+	}
 	close(done)
 	in.c.Close()
 	cl.c.Close()

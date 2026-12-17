@@ -8,6 +8,7 @@
 ## Facts
 
 - Direction: the Windows laptop's keyboard and touchpad control the Linux PC when the pointer crosses a screen edge. The clipboard syncs both ways. There is no Linux -> Windows input, and no macOS.
+- Files: copying files or folders on either machine and pasting on the other works (Explorer <-> Nautilus, Dolphin, Thunar, Nemo); files are transferred at copy time, up to 2 GB per copy.
 - Install: on Linux run `./deskbridge-linux-amd64 setup`. It writes `~/DeskBridge-Setup.exe`, already paired with that PC; run that exe on the Windows laptop.
 - Linux input goes through kernel uinput, so it works on every compositor and on X11. It needs one udev rule, which setup offers to add.
 - Clipboard on Linux needs wl-clipboard and a compositor with the data-control protocol (wlroots compositors, KDE Plasma 6, COSMIC). Not available on GNOME or X11.

@@ -69,6 +69,7 @@ func runClient() {
 		return
 	}
 	certFP, token, _ = pair.keys()
+	os.RemoveAll(receivedDir()) // files received before a restart are on no clipboard any more
 	loadSettings()
 	callIfPresent(procSetProcessDpiAwarenessContext, ^uintptr(3)) // per-monitor v2: hook coordinates in real pixels
 	logf("DeskBridge %s starting (admin=%v)", version, windows.GetCurrentProcessToken().IsElevated())

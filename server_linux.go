@@ -23,6 +23,9 @@ type server struct {
 	mu       sync.Mutex
 	input    *peer
 	clipPeer *peer
+	filePeer *peer
+
+	files fileSender
 }
 
 func runServer() {
@@ -31,7 +34,8 @@ func runServer() {
 		log.Fatalf("cannot load or create the pairing identity in %s: %v", configDir(), err)
 	}
 	s := &server{token: token}
-	s.clip = &linuxClip{send: s.sendClip}
+	s.clip = &linuxClip{send: s.sendClip, sendFiles: s.sendFiles, stopFiles: s.files.cancel}
+	os.RemoveAll(receivedDir()) // files received before a restart are no longer on any clipboard
 
 	ln, err := tls.Listen("tcp", ":"+strconv.Itoa(defaultPort), &tls.Config{
 		Certificates: []tls.Certificate{cert},
@@ -74,7 +78,7 @@ func (s *server) handle(c net.Conn) {
 		return
 	}
 	ch := p[32]
-	if ch != chInput && ch != chClip {
+	if ch != chInput && ch != chClip && ch != chFile {
 		return
 	}
 	pr := &peer{c: c}
@@ -102,9 +106,15 @@ func (s *server) handle(c net.Conn) {
 	}()
 
 	slot := &s.input
-	if ch == chClip {
+	switch ch {
+	case chClip:
 		slot = &s.clipPeer
+	case chFile:
+		slot = &s.filePeer
 	}
+	recv := &fileReceiver{base: receivedDir(), free: freeSpace}
+	defer recv.reset(true)
+	var genAtBegin uint64
 	s.mu.Lock()
 	old := *slot
 	*slot = pr
@@ -165,6 +175,30 @@ func (s *server) handle(c net.Conn) {
 			if ch == chClip && len(p) <= maxClip {
 				s.clip.set(t, p)
 			}
+		case mFilesBegin, mFileData, mFilesEnd, mFilesAbort:
+			if ch != chFile {
+				break
+			}
+			if t == mFilesBegin {
+				genAtBegin = s.clip.localGen.Load()
+			}
+			roots, err := recv.handle(t, p)
+			switch {
+			case err != nil:
+				pr.send(mFilesReject, nil)
+				notifyDesktop("Files from the laptop not received: "+err.Error(), true)
+			case t == mFilesBegin && recv.hdr != nil:
+				notifyDesktop("Receiving "+recv.hdr.describe()+" from the laptop", recv.hdr.Total >= notifyAbove)
+			case roots != nil && s.clip.localGen.Load() != genAtBegin:
+				notifyDesktop("Files from the laptop are in "+filepath.Dir(roots[0])+" (the clipboard changed while they arrived)", true)
+			case roots != nil:
+				s.clip.setFiles(roots)
+				notifyDesktop("Files from the laptop are ready to paste", false)
+			}
+		case mFilesReject:
+			if ch == chFile {
+				s.files.cancel()
+			}
 		}
 	}
 }
@@ -176,6 +210,17 @@ func (s *server) sendClip(kind byte, data []byte) {
 	if p != nil && p.send(kind, data) != nil {
 		p.c.Close()
 	}
+}
+
+func (s *server) sendFiles(paths []string) {
+	s.mu.Lock()
+	p := s.filePeer
+	s.mu.Unlock()
+	if p == nil {
+		s.files.cancel()
+		return
+	}
+	s.files.send(p, paths, notifyDesktop)
 }
 
 // discovery answers the laptop's LAN broadcast, so a changed PC address never

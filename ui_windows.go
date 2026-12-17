@@ -46,6 +46,7 @@ func uiThread() {
 		callIfPresent(procWTSRegisterSessionNotification, hwnd, 0)
 		pngFormat = registerFormat("PNG")
 		excludeFormat = registerFormat("ExcludeClipboardContentFromMonitorProcessing")
+		dropEffectFormat = registerFormat("Preferred DropEffect")
 		captureHwnd.Store(hwnd)
 	}
 
@@ -156,6 +157,23 @@ func trayUpdate(op uintptr) {
 	if r, _, _ := procShellNotifyIconW.Call(op, uintptr(unsafe.Pointer(&nid))); r == 0 && op == nimModify {
 		procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&nid))) // Explorer restarted: add it again
 	}
+}
+
+// trayNotify shows a short notification from the tray icon.
+func trayNotify(msg string) {
+	h := trayHwnd.Load()
+	if h == 0 {
+		return
+	}
+	nid := notifyIconData{Wnd: h, ID: 1, Flags: nifInfo, InfoFlags: niifInfo}
+	nid.Size = uint32(unsafe.Sizeof(nid))
+	if m, err := windows.UTF16FromString(msg); err == nil {
+		copy(nid.Info[:len(nid.Info)-1], m)
+	}
+	if t, err := windows.UTF16FromString("DeskBridge"); err == nil {
+		copy(nid.InfoTitle[:len(nid.InfoTitle)-1], t)
+	}
+	procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(&nid)))
 }
 
 var taskbarCreated = registerWindowMessage("TaskbarCreated")

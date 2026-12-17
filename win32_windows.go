@@ -133,9 +133,12 @@ const (
 	nifMsg    = 0x1
 	nifIcon   = 0x2
 	nifTip    = 0x4
+	nifInfo   = 0x10
+	niifInfo  = 0x1
 
 	cfDIB         = 8
 	cfUnicodeText = 13
+	cfHDROP       = 15
 	gmemMoveable  = 2
 )
 

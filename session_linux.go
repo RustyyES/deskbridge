@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"os/exec"
@@ -15,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // ensureSessionEnv locates the live desktop session's sockets, so the service
@@ -303,4 +306,35 @@ func layoutDRM() []rect {
 		f.Close()
 	}
 	return rs
+}
+
+func receivedDir() string {
+	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
+		return filepath.Join(d, "deskbridge", "received")
+	}
+	return filepath.Join(home(), ".cache", "deskbridge", "received")
+}
+
+func freeSpace(dir string) (uint64, bool) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(dir, &st); err != nil {
+		return 0, false
+	}
+	return st.Bavail * uint64(st.Bsize), true
+}
+
+// notifyDesktop logs msg and, when popup is set, also shows it as a desktop
+// notification (if a notification tool is installed).
+func notifyDesktop(msg string, popup bool) {
+	log.Print(msg)
+	if !popup {
+		return
+	}
+	if _, err := exec.LookPath("notify-send"); err != nil {
+		return
+	}
+	ensureSessionEnv()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	exec.CommandContext(ctx, "notify-send", "--app-name=DeskBridge", "DeskBridge", msg).Run()
 }

@@ -33,6 +33,7 @@ const (
 
 	chInput byte = 1 // small, latency-critical input events
 	chClip  byte = 2 // clipboard items, kept apart so a big image never delays a keystroke
+	chFile  byte = 3 // copied files (see files.go); older servers refuse it and files are just not shared
 
 	mHello    byte = 1  // client->server: token[32] channel[1] protocolVersion[1]
 	mWelcome  byte = 2  // server->client: layoutW u16, layoutH u16 (more may follow)
@@ -46,6 +47,14 @@ const (
 	mLog      byte = 20 // client log line, written to the server's log
 	mClipText byte = 30 // UTF-8, LF line endings
 	mClipPNG  byte = 31 // PNG bytes
+
+	mFilesBegin  byte = 40 // JSON filesHeader
+	mFileData    byte = 41 // next bytes of the current file
+	mFilesEnd    byte = 42 // transfer complete
+	mFilesAbort  byte = 43 // sender gave up (superseded by a newer copy)
+	mFilesReject byte = 44 // receiver cannot take the transfer; sender stops
+
+	mClipFiles byte = 0xF0 // internal only: clipboard holds files (never sent)
 
 	pingEvery = time.Second
 	deadAfter = 4 * time.Second

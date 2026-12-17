@@ -8,6 +8,7 @@ A small, self-contained software KVM for **Windows → Linux** over your local n
 - **Pairing in one step.** `deskbridge setup` on the PC creates a Windows installer that is already paired with that PC. Double-click it on the laptop and you're done. There are no IP addresses to type and no certificates to copy.
 - **Works on every Linux desktop.** Input goes through the kernel's `uinput`, not through a compositor-specific protocol. Hyprland, Sway, KDE, GNOME, niri and X11 all behave the same.
 - **Clipboard with images.** Text and screenshots go both ways. Password managers that mark their entries as sensitive are respected.
+- **Copy and paste files.** Copy files or folders in Explorer and paste them in Nautilus, Dolphin or Thunar, or the other way round.
 - **Encrypted and LAN-only.** It uses TLS 1.3 with a pinned certificate plus a 256-bit shared secret. There is no cloud, no account and no telemetry.
 - **Recovers by itself.** It reconnects automatically, keeps working when the PC's IP changes, releases stuck keys when the Wi-Fi drops, and comes back after sleep, lock and reboot.
 
@@ -75,9 +76,19 @@ When you go back to the laptop, the PC's pointer is tucked into the bottom-right
 
 The PC's own mouse and keyboard always keep working. The corners of the edge are excluded, so the close button of a maximized window stays easy to hit.
 
+### Copying files
+
+Copy files or folders on one machine (Ctrl+C in Explorer, Nautilus, Dolphin, Thunar, …) and paste them on the other with Ctrl+V.
+
+- **The files travel when you copy, not when you paste.** File managers paste by copying from a real file on disk, so the files must already be on the other machine. Small files arrive before you can press Ctrl+V. For copies over 20 MB a notification says when they are on the way and when they are ready.
+- **They are stored here** until your next copy: `~/.cache/deskbridge/received/` on the PC and `%LOCALAPPDATA%\DeskBridge\received\` on the laptop. Pasting copies them to where you paste.
+- **Limits:** up to 2 GB and 10,000 files per copy. Larger copies are not sent and a notification says so. A transfer only starts if the receiving disk has room. Copying something else cancels a transfer still in progress.
+- **Cut and paste** works as copy and paste: the originals are not deleted.
+- Files go over a connection of their own, so a big copy never holds up typing or text copies. A very large copy can still slow down the pointer on a weak Wi-Fi while it transfers.
+
 ## Compatibility
 
-| PC desktop | Keyboard + touchpad | Clipboard |
+| PC desktop | Keyboard + touchpad | Clipboard and files |
 |---|---|---|
 | Hyprland, Sway, river, niri, labwc, Wayfire and other wlroots-style compositors | ✅ | ✅ needs `wl-clipboard` |
 | KDE Plasma 6 (Wayland) | ✅ | ✅ needs `wl-clipboard` |
@@ -97,6 +108,7 @@ Clipboard support is checked by `deskbridge setup`. When the clipboard is unavai
 - **One laptop per PC.** To pair a different laptop, run `deskbridge reset-pairing`, which also locks out the old one.
 - **Windows secure screens.** While the Windows lock screen, sign-in screen or a UAC prompt is showing, Windows hands input back to the laptop. This is by design in Windows, and DeskBridge returns control to the laptop.
 - **Games with exclusive or raw input on the laptop** may not hand the pointer over.
+- **Files in a ZIP or on a phone/cloud location in Explorer** (anything without a real file path) are not sent. Extract or download them first.
 - **IPv4 local networks.** Networks that block broadcast and mDNS (some guest or campus Wi-Fi) still work through the PC's saved IP, as long as it doesn't change.
 
 ## Security
