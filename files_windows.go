@@ -14,6 +14,7 @@ import (
 var (
 	curFilePeer atomic.Pointer[peer]
 	fileOut     fileSender
+	recvJanitor receivedJanitor
 )
 
 func receivedDir() string { return filepath.Join(appDir, "received") }
@@ -80,6 +81,7 @@ func fileLink(fl *peer, done chan struct{}, errc chan error) {
 					break
 				}
 				deliverFiles(roots)
+				recvJanitor.delivered(roots)
 				notifyFiles("Files from the PC are ready to paste", false)
 			}
 		}

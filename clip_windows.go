@@ -100,6 +100,7 @@ func onClipboardUpdate(hwnd uintptr) {
 		return // we just set it from the PC
 	}
 	localClipGen.Add(1)
+	recvJanitor.clipboardChanged()
 	if cfg.Load().Paused || !connected.Load() {
 		fileOut.cancel()
 		return

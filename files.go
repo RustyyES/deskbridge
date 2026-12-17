@@ -468,3 +468,36 @@ func windowsName(c string) string {
 	}
 	return c
 }
+
+// expireAfter is how long received files are kept once the clipboard no
+// longer refers to them: long enough for a paste still copying them to finish.
+var expireAfter = 10 * time.Minute
+
+// receivedJanitor deletes delivered files after the clipboard has moved on,
+// so files copied and then pasted on the same machine do not linger on the
+// other one.
+type receivedJanitor struct {
+	mu  sync.Mutex
+	dir string
+}
+
+// delivered records the transfer that is now on the clipboard.
+func (j *receivedJanitor) delivered(roots []string) {
+	if len(roots) == 0 {
+		return
+	}
+	j.mu.Lock()
+	j.dir = filepath.Dir(roots[0])
+	j.mu.Unlock()
+}
+
+// clipboardChanged is called when this machine's clipboard gets something new.
+func (j *receivedJanitor) clipboardChanged() {
+	j.mu.Lock()
+	d := j.dir
+	j.dir = ""
+	j.mu.Unlock()
+	if d != "" {
+		time.AfterFunc(expireAfter, func() { os.RemoveAll(d) })
+	}
+}

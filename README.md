@@ -81,7 +81,7 @@ The PC's own mouse and keyboard always keep working. The corners of the edge are
 Copy files or folders on one machine (Ctrl+C in Explorer, Nautilus, Dolphin, Thunar, …) and paste them on the other with Ctrl+V.
 
 - **The files travel when you copy, not when you paste.** File managers paste by copying from a real file on disk, so the files must already be on the other machine. Small files arrive before you can press Ctrl+V. For copies over 20 MB a notification says when they are on the way and when they are ready.
-- **They are stored here** until your next copy: `~/.cache/deskbridge/received/` on the PC and `%LOCALAPPDATA%\DeskBridge\received\` on the laptop. Pasting copies them to where you paste.
+- **They wait here:** `~/.cache/deskbridge/received/` on the PC and `%LOCALAPPDATA%\DeskBridge\received\` on the laptop. Pasting copies them to where you paste. They are deleted 10 minutes after you copy something else (so a copy you only pasted on the same machine does not stay on the other one), and interrupted transfers are deleted right away.
 - **Limits:** up to 2 GB and 10,000 files per copy. Larger copies are not sent and a notification says so. A transfer only starts if the receiving disk has room. Copying something else cancels a transfer still in progress.
 - **Cut and paste** works as copy and paste: the originals are not deleted.
 - Files go over a connection of their own, so a big copy never holds up typing or text copies. A very large copy can still slow down the pointer on a weak Wi-Fi while it transfers.

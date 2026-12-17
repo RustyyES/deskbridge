@@ -193,6 +193,7 @@ func (s *server) handle(c net.Conn) {
 				notifyDesktop("Files from the laptop are in "+filepath.Dir(roots[0])+" (the clipboard changed while they arrived)", true)
 			case roots != nil:
 				s.clip.setFiles(roots)
+				s.clip.janitor.delivered(roots)
 				notifyDesktop("Files from the laptop are ready to paste", false)
 			}
 		case mFilesReject:

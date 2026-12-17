@@ -30,6 +30,7 @@ type linuxClip struct {
 	sendFiles func(paths []string) // copied files go over the file channel
 	stopFiles func()               // any newer clipboard change cancels a file send
 	localGen  atomic.Uint64        // counts clipboard changes made on this PC
+	janitor   receivedJanitor      // deletes received files once they are off the clipboard
 }
 
 func (c *linuxClip) watchLoop() {
@@ -105,6 +106,7 @@ func (c *linuxClip) changed() {
 	kind, data, ok := readClipboard()
 	if !ok {
 		c.localGen.Add(1)
+		c.janitor.clipboardChanged()
 		c.stopFiles()
 		return
 	}
@@ -117,6 +119,7 @@ func (c *linuxClip) changed() {
 	c.lastSent = h
 	c.mu.Unlock()
 	c.localGen.Add(1)
+	c.janitor.clipboardChanged()
 	if kind == mClipFiles {
 		c.sendFiles(fileListPaths(data))
 		return

@@ -199,3 +199,25 @@ func TestRapidCopiesDeliverOnlyTheLast(t *testing.T) {
 		t.Fatalf("receive folder holds %d transfers, want 1", len(entries))
 	}
 }
+
+func TestJanitorDeletesFilesAfterClipboardMovesOn(t *testing.T) {
+	old := expireAfter
+	expireAfter = 20 * time.Millisecond
+	defer func() { expireAfter = old }()
+	dir := filepath.Join(t.TempDir(), "123")
+	os.MkdirAll(dir, 0o700)
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte("x"), 0o644)
+
+	var j receivedJanitor
+	j.delivered([]string{f})
+	time.Sleep(60 * time.Millisecond)
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal("deleted while still on the clipboard")
+	}
+	j.clipboardChanged()
+	time.Sleep(100 * time.Millisecond)
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("not deleted after the clipboard moved on")
+	}
+}
