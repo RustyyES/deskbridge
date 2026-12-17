@@ -262,9 +262,19 @@ func setupFirewall(p *prompt) {
 	port := fmt.Sprint(defaultPort)
 	switch {
 	case exec.Command("firewall-cmd", "--state").Run() == nil:
-		if exec.Command("firewall-cmd", "--query-port="+port+"/tcp").Run() == nil &&
-			exec.Command("firewall-cmd", "--query-port="+port+"/udp").Run() == nil {
-			note("firewalld: port %s already open", port)
+		// Check the saved config as well as the live one: a rule opened without
+		// --permanent works until the next reboot, then silently blocks the laptop.
+		open := true
+		for _, q := range [][]string{
+			{"--query-port=" + port + "/tcp"}, {"--query-port=" + port + "/udp"},
+			{"--permanent", "--query-port=" + port + "/tcp"}, {"--permanent", "--query-port=" + port + "/udp"},
+		} {
+			if exec.Command("firewall-cmd", q...).Run() != nil {
+				open = false
+			}
+		}
+		if open {
+			note("firewalld: port %s already open (also after reboots)", port)
 			return
 		}
 		script := "firewall-cmd --permanent --add-port=" + port + "/tcp --add-port=" + port + "/udp && firewall-cmd --reload"
