@@ -156,3 +156,46 @@ func TestDropFilesRoundTrip(t *testing.T) {
 		t.Fatal("accepted a truncated header")
 	}
 }
+
+// Copying three times in a row must deliver only the last copy, and the
+// receiver must be left with nothing from the first two.
+func TestRapidCopiesDeliverOnlyTheLast(t *testing.T) {
+	src := t.TempDir()
+	var paths []string
+	for i, size := range []int{6 * fileChunk, 6 * fileChunk, 100} {
+		p := filepath.Join(src, []string{"one.bin", "two.bin", "three.txt"}[i])
+		os.WriteFile(p, make([]byte, size), 0o644)
+		paths = append(paths, p)
+	}
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+	pa := &peer{c: a}
+	var fs fileSender
+	quiet := func(string, bool) {}
+	for _, p := range paths { // copy, copy, copy
+		fs.send(pa, []string{p}, quiet)
+	}
+	base := filepath.Join(t.TempDir(), "recv")
+	r := &fileReceiver{base: base, free: noFree}
+	for {
+		typ, pl, err := readFrame(b, 5*time.Second, maxFrame)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roots, err := r.handle(typ, pl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if roots != nil {
+			if len(roots) != 1 || filepath.Base(roots[0]) != "three.txt" {
+				t.Fatalf("delivered %v, want only three.txt", roots)
+			}
+			break
+		}
+	}
+	entries, _ := os.ReadDir(base)
+	if len(entries) != 1 {
+		t.Fatalf("receive folder holds %d transfers, want 1", len(entries))
+	}
+}
